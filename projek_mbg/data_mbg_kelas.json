@@ -1,0 +1,38 @@
+{
+    "X TKJ 1": {
+        "kuota": 36,
+        "status": "Belum Ambil",
+        "waktu": "-",
+        "waktu_kembali": "-"
+    },
+    "X TKJ 2": {
+        "kuota": 36,
+        "status": "Belum Ambil",
+        "waktu": "-",
+        "waktu_kembali": "-"
+    },
+    "XI TKJ 1": {
+        "kuota": 35,
+        "status": "Belum Ambil",
+        "waktu": "-",
+        "waktu_kembali": "-"
+    },
+    "XI TKJ 2": {
+        "kuota": 36,
+        "status": "Belum Ambil",
+        "waktu": "-",
+        "waktu_kembali": "-"
+    },
+    "XII TKJ 1": {
+        "kuota": 34,
+        "status": "Belum Ambil",
+        "waktu": "-",
+        "waktu_kembali": "-"
+    },
+    "XII TKJ 2": {
+        "kuota": 35,
+        "status": "Belum Ambil",
+        "waktu": "-",
+        "waktu_kembali": "-"
+    }
+}

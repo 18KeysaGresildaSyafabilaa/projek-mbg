@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MBG ScanClass Web</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
+        .card { background: #ffffff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        h2, h3 { margin-top: 0; }
+        #reader { width: 100%; max-width: 380px; margin: 0 auto; }
+        .status-box { padding: 14px; border-radius: 8px; margin-top: 16px; font-weight: 600; text-align: center; background: #e2e8f0; }
+        .success { background: #dcfce7; color: #166534; }
+        .warning { background: #fef9c3; color: #854d0e; }
+        .error { background: #fee2e2; color: #991b1b; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .stat-item { background: #f1f5f9; padding: 12px; border-radius: 8px; text-align: center; }
+        .stat-value { font-size: 22px; font-weight: 700; color: #0f172a; }
+        .stat-label { font-size: 13px; color: #475569; margin-top: 4px; }
+        .manual-form { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+        .manual-form input { flex: 1; min-width: 200px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border-bottom: 1px solid #e2e8f0; padding: 12px; text-align: left; }
+        th { background: #f1f5f9; }
+        .badge-ok { background: #22c55e; color: white; padding: 4px 10px; border-radius: 99px; font-size: 13px; }
+        .badge-return { background: #2563eb; color: white; padding: 4px 10px; border-radius: 99px; font-size: 13px; }
+        .badge-wait { background: #94a3b8; color: white; padding: 4px 10px; border-radius: 99px; font-size: 13px; }
+        .mode-switch { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+        .mode-btn { background: #e2e8f0; color: #0f172a; border: 2px solid transparent; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        .mode-btn.active-ambil { background: #dcfce7; color: #166534; border-color: #16a34a; }
+        .mode-btn.active-kembali { background: #dbeafe; color: #1e40af; border-color: #2563eb; }
+        button { background: #2563eb; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        button:hover { opacity: 0.92; }
+        .btn-danger { background: #dc2626; }
+        .qr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 12px; }
+        .qr-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; background: #f8fafc; }
+        .qr-item img { width: 100px; height: 100px; object-fit: contain; }
+        .qr-item a { display: inline-block; margin-top: 6px; font-size: 12px; color: #2563eb; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>MBG ScanClass — Pemindai Distribusi & Pengembalian</h2>
+
+        <div class="mode-switch">
+            <button type="button" id="btnModeAmbil" class="mode-btn active-ambil" onclick="pilihMode('ambil')">
+                Mode 1: Ambil MBG
+            </button>
+            <button type="button" id="btnModeKembali" class="mode-btn" onclick="pilihMode('kembali')">
+                Mode 2: Kembalikan Wadah
+            </button>
+        </div>
+
+        <div id="reader"></div>
+
+        <form class="manual-form" onsubmit="kirimManual(event)">
+            <input type="text" id="manualKelas" placeholder="Input manual / simulasi kode QR (contoh: X TKJ 1)">
+            <button type="submit" id="btnSubmitManual">Verifikasi Ambil</button>
+        </form>
+
+        <div id="notifikasi" class="status-box">Mode aktif: Ambil MBG — Arahkan QR Code kelas atau masukkan kode secara manual...</div>
+    </div>
+
+    <div class="card">
+        <div class="stats-grid">
+            <div class="stat-item">
+                <div class="stat-value">{{ ringkasan.sudah_ambil }} / {{ ringkasan.total_kelas }}</div>
+                <div class="stat-label">Kelas Sudah Ambil</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ ringkasan.sudah_kembali }} / {{ ringkasan.total_kelas }}</div>
+                <div class="stat-label">Wadah Sudah Kembali</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ ringkasan.belum_ambil }}</div>
+                <div class="stat-label">Kelas Belum Ambil</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ ringkasan.porsi_terambil }} / {{ ringkasan.total_porsi }}</div>
+                <div class="stat-label">Porsi Tersalurkan</div>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <h3 style="margin: 0;">Status Pengambilan & Pengembalian Hari Ini</h3>
+            <button class="btn-danger" onclick="resetHarian()">Reset Status Harian</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Kelas</th>
+                    <th>Kuota Porsi</th>
+                    <th>Status</th>
+                    <th>Waktu Ambil</th>
+                    <th>Waktu Kembali</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in kelas_list %}
+                <tr>
+                    <td><strong>{{ item.nama }}</strong></td>
+                    <td>{{ item.kuota }} porsi</td>
+                    <td>
+                        {% if item.status == "Sudah Kembali" %}
+                            <span class="badge-return">Sudah Kembali</span>
+                        {% elif item.status == "Sudah Ambil" %}
+                            <span class="badge-ok">Sudah Diambil</span>
+                        {% else %}
+                            <span class="badge-wait">Belum Diambil</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.waktu }}</td>
+                    <td>{{ item.waktu_kembali }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3>Daftar QR Code Kelas</h3>
+        <div class="qr-grid">
+            {% for item in kelas_list %}
+            <div class="qr-item">
+                <img src="{{ url_for('serve_qr', filename=item.qr_file) }}" alt="QR {{ item.nama }}">
+                <div><strong>{{ item.nama }}</strong></div>
+                <a href="{{ url_for('serve_qr', filename=item.qr_file) }}" download="{{ item.qr_file }}">Unduh PNG</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        let kunciScan = false;
+        let modeAktif = localStorage.getItem("mbg_mode") || "ambil";
+
+        function pilihMode(mode) {
+            modeAktif = mode;
+            localStorage.setItem("mbg_mode", mode);
+
+            const btnAmbil = document.getElementById("btnModeAmbil");
+            const btnKembali = document.getElementById("btnModeKembali");
+            const btnSubmit = document.getElementById("btnSubmitManual");
+            const box = document.getElementById("notifikasi");
+
+            if (mode === "kembali") {
+                btnAmbil.className = "mode-btn";
+                btnKembali.className = "mode-btn active-kembali";
+                btnSubmit.innerText = "Verifikasi Pengembalian";
+                if (!box.classList.contains("success") && !box.classList.contains("warning") && !box.classList.contains("error")) {
+                    box.innerText = "Mode aktif: Kembalikan Wadah — Scan QR kelas yang mengembalikan wadah MBG...";
+                }
+            } else {
+                btnAmbil.className = "mode-btn active-ambil";
+                btnKembali.className = "mode-btn";
+                btnSubmit.innerText = "Verifikasi Ambil";
+                if (!box.classList.contains("success") && !box.classList.contains("warning") && !box.classList.contains("error")) {
+                    box.innerText = "Mode aktif: Ambil MBG — Arahkan QR Code kelas atau masukkan kode secara manual...";
+                }
+            }
+        }
+
+        function prosesVerifikasi(kodeKelas) {
+            fetch("/api/scan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ kelas: kodeKelas, mode: modeAktif })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const box = document.getElementById("notifikasi");
+                box.innerText = data.message || "Terjadi kesalahan pada server.";
+                box.className = "status-box " + (data.status || "error");
+
+                if (data.status === "success") {
+                    setTimeout(() => location.reload(), 1600);
+                } else {
+                    setTimeout(() => { kunciScan = false; }, 2000);
+                }
+            })
+            .catch(() => {
+                const box = document.getElementById("notifikasi");
+                box.innerText = "Gagal terhubung ke server Flask.";
+                box.className = "status-box error";
+                kunciScan = false;
+            });
+        }
+
+        function onScanSuccess(decodedText) {
+            if (kunciScan) return;
+            kunciScan = true;
+            prosesVerifikasi(decodedText);
+        }
+
+        function kirimManual(event) {
+            event.preventDefault();
+            const input = document.getElementById("manualKelas");
+            prosesVerifikasi(input.value);
+        }
+
+        function resetHarian() {
+            if (!confirm("Yakin ingin me-reset status pengambilan semua kelas?")) return;
+            fetch("/api/reset", { method: "POST" })
+                .then(res => res.json())
+                .then(() => {
+                    localStorage.setItem("mbg_mode", "ambil");
+                    location.reload();
+                });
+        }
+
+        pilihMode(modeAktif);
+        const html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 240 });
+        html5QrcodeScanner.render(onScanSuccess);
+    </script>
+</body>
+</html>
